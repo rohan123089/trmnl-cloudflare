@@ -5,6 +5,9 @@ on:
     - cron: '5 * * * *'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -15,10 +18,27 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: Render faces to R2
+      - name: Render faces locally
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          RENDER_UPLOAD: wrangler
-          R2_BUCKET: trmnl-nook
           ICS_URLS_JSON: ${{ secrets.ICS_URLS_JSON }}
-        run: npm run render
+          PUBLIC_CONFIG_URL: https://trmnl-nook.rohan-kula.workers.dev/public/config.json
+        run: node render/ci-render.js
+      - name: Publish generated faces branch
+        run: |
+          set -e
+          git config user.name "trmnl-render[bot]"
+          git config user.email "trmnl-render[bot]@users.noreply.github.com"
+          git fetch origin generated:generated 2>/dev/null || true
+          git checkout --orphan generated-tmp
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p faces
+          cp -r out/faces/* faces/ 2>/dev/null || true
+          cp out/config.json config.json 2>/dev/null || true
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No face changes"
+            exit 0
+          fi
+          git commit -m "Render faces $(date -u +%Y-%m-%dT%H:%MZ)"
+          git branch -M generated
+          git push -f origin generated

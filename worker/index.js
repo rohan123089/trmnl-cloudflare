@@ -23,6 +23,10 @@ async function handle(request, env, ctx) {
 
   if (path === '/api/setup') return setup(request, env);
   if (path === '/api/display') return display(request, env);
+  if (path === '/public/config.json') {
+    const cfg = await loadConfig(env);
+    return json(cfg);
+  }
   if (path.startsWith('/image/')) return serveFace(request, env, path.slice('/image/'.length));
   if (path.startsWith('/album-image/')) return serveAlbumImage(request, env, path.slice('/album-image/'.length));
 
@@ -121,17 +125,27 @@ async function serveFace(request, env, rest) {
   const key = faceKey(boardId);
   let obj = await env.BUCKET.get(key);
   if (!obj) {
-    // Fallback: try default board
     const cfg = await loadConfig(env);
     obj = await env.BUCKET.get(faceKey(cfg.defaultBoardId));
   }
-  if (!obj) return placeholderPng(env, 'No image yet');
-  return new Response(obj.body, {
-    headers: {
-      'Content-Type': obj.httpMetadata?.contentType || 'image/png',
-      'Cache-Control': 'no-store',
-    },
-  });
+  if (obj) {
+    return new Response(obj.body, {
+      headers: {
+        'Content-Type': obj.httpMetadata?.contentType || 'image/png',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  // Overnight Actions publishes faces to the `generated` branch (no CF API token needed).
+  const gh = `https://raw.githubusercontent.com/rohan123089/trmnl-cloudflare/generated/${key}`;
+  const upstream = await fetch(gh, { cf: { cacheTtl: 60 } });
+  if (upstream.ok) {
+    return new Response(upstream.body, {
+      headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' },
+    });
+  }
+  return placeholderPng(env, 'No image yet');
 }
 
 async function serveAlbumImage(request, env, rest) {
