@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "defaultBoardId": "board-agenda",
+  "boards": [
+    {
+      "id": "board-agenda",
+      "name": "Home",
+      "template": "agenda",
+      "fields": {}
+    }
+  ],
+  "albums": [],
+  "schedule": [
+    {
+      "id": "sched-1",
+      "boardId": "board-agenda",
+      "start": "00:00",
+      "end": "23:59"
+    }
+  ],
+  "override": null
+}
