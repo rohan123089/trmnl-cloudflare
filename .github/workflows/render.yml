@@ -5,9 +5,6 @@ on:
     - cron: '5 * * * *'
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -18,26 +15,24 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: Render faces locally
+      - name: Render faces
         env:
           ICS_URLS_JSON: ${{ secrets.ICS_URLS_JSON }}
           PUBLIC_CONFIG_URL: https://trmnl-nook.rohan-kula.workers.dev/public/config.json
         run: node render/ci-render.js
-      - name: Publish generated faces branch
+      - name: Upload faces to Worker R2
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+          WORKER_URL: https://trmnl-nook.rohan-kula.workers.dev
         run: |
           set -euo pipefail
-          test -f out/faces/board-agenda.png
-          rm -rf publish
-          mkdir -p publish/faces
-          cp out/faces/*.png publish/faces/
-          cp out/config.json publish/config.json
-          cd publish
-          git init -b generated
-          git config user.name "trmnl-render[bot]"
-          git config user.email "trmnl-render[bot]@users.noreply.github.com"
-          git add faces config.json
-          git commit -m "Render faces $(date -u +%Y-%m-%dT%H:%MZ)"
-          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push -f origin generated
+          for f in out/faces/*.png; do
+            id=$(basename "$f" .png)
+            echo "Uploading $id"
+            curl -sS -f -X PUT \
+              -H "X-Admin-Pin: ${ADMIN_PIN}" \
+              -H "Content-Type: image/png" \
+              --data-binary @"$f" \
+              "${WORKER_URL}/admin/api/faces/${id}"
+            echo
+          done

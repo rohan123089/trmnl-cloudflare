@@ -196,7 +196,10 @@ function parseCookies(request) {
 function sessionOk(request, env) {
   const cookies = parseCookies(request);
   const expected = env.ADMIN_SESSION_SECRET || env.ADMIN_PIN;
-  return Boolean(expected && cookies[SESSION_COOKIE] === expected);
+  if (expected && cookies[SESSION_COOKIE] === expected) return true;
+  // CI / scripts: X-Admin-Pin header
+  const pin = request.headers.get('X-Admin-Pin');
+  return Boolean(expected && pin && pin === env.ADMIN_PIN);
 }
 
 function setSessionHeaders(env) {
@@ -372,6 +375,17 @@ async function adminApi(request, env, path) {
     cfg.schedule = Array.isArray(body.schedule) ? body.schedule : cfg.schedule;
     await saveConfig(env, cfg);
     return json({ ok: true, config: cfg });
+  }
+
+  const faceUpload = path.match(/^\/faces\/([^/]+)$/);
+  if (faceUpload && method === 'PUT') {
+    const boardId = decodeURIComponent(faceUpload[1]).replace(/\.png$/i, '');
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (bytes.byteLength < 100) return json({ error: 'empty image' }, 400);
+    await env.BUCKET.put(faceKey(boardId), bytes, {
+      httpMetadata: { contentType: 'image/png' },
+    });
+    return json({ ok: true, key: faceKey(boardId), bytes: bytes.byteLength });
   }
 
   return json({ error: 'not found' }, 404);
