@@ -45,17 +45,18 @@ Then:
    ```powershell
    npx wrangler deploy
    ```
-4. Push this repo to GitHub (**its own repo — not Kula**). Add Actions secrets:
-   - `CLOUDFLARE_API_TOKEN` — API token with **Account → Workers R2 Storage → Edit** (and Workers Scripts read if prompted)
-   - `ICS_URLS_JSON` — JSON array of `{ "name", "url" }` from Google Calendar secret iCal addresses (same calendars as `trmnl-inker/calendar-config.json`; **do not commit** the URLs)
-5. Run render once:
-   ```powershell
-   $env:RENDER_UPLOAD='wrangler'; $env:ICS_URLS_JSON='[...]'
-   npm run render
-   # or: gh workflow run "Render TRMNL faces"
-   ```
+4. This repo is **https://github.com/rohan123089/trmnl-cloudflare** (private, not Kula). Actions secrets:
+   - `ICS_URLS_JSON` — JSON array of `{ "name", "url" }` (from `trmnl-inker/calendar-config.json`; never commit)
+   - `ADMIN_PIN` — same PIN as the Worker (uploads faces via `PUT /admin/api/faces/...`)
+5. Hourly schedule: `.github/workflows/render.yml` (`cron: 5 * * * *`) + manual `gh workflow run "Render TRMNL faces"`.
 
 Live Worker (same Cloudflare account as Kula, **different** Worker/bucket): `https://trmnl-nook.rohan-kula.workers.dev`
+
+### Automatic from here?
+
+Yes for **face content**: GitHub Actions re-renders today’s Agenda every hour and uploads to R2 — laptop can be off.
+
+Nook must still be pointed at Cloudflare once (`scripts/nook-cutover.ps1` over ADB, USB storage off). Until then it keeps using local Inker.
 
 ## Nook prefs (ADB, USB storage off)
 
