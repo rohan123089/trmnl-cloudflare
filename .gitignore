@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+.generated-device-token.txt
+dist/
+*.log
+.DS_Store
+package-lock.json.bak

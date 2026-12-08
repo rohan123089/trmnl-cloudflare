@@ -1,0 +1,23 @@
+name = "trmnl-nook"
+main = "worker/index.js"
+compatibility_date = "2024-11-12"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "CONFIG"
+id = "0191837a03074e5cab8494ebccb03354"
+preview_id = "0191837a03074e5cab8494ebccb03354"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "trmnl-nook"
+preview_bucket_name = "trmnl-nook"
+
+[vars]
+TZ = "America/Chicago"
+FRIENDLY_ID = "NOOK1"
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html", "**/app.client.js"]
+fallthrough = true
