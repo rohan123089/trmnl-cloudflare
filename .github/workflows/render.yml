@@ -24,21 +24,20 @@ jobs:
           PUBLIC_CONFIG_URL: https://trmnl-nook.rohan-kula.workers.dev/public/config.json
         run: node render/ci-render.js
       - name: Publish generated faces branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -e
+          set -euo pipefail
+          test -f out/faces/board-agenda.png
+          rm -rf publish
+          mkdir -p publish/faces
+          cp out/faces/*.png publish/faces/
+          cp out/config.json publish/config.json
+          cd publish
+          git init -b generated
           git config user.name "trmnl-render[bot]"
           git config user.email "trmnl-render[bot]@users.noreply.github.com"
-          git fetch origin generated:generated 2>/dev/null || true
-          git checkout --orphan generated-tmp
-          git rm -rf . >/dev/null 2>&1 || true
-          mkdir -p faces
-          cp -r out/faces/* faces/ 2>/dev/null || true
-          cp out/config.json config.json 2>/dev/null || true
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No face changes"
-            exit 0
-          fi
+          git add faces config.json
           git commit -m "Render faces $(date -u +%Y-%m-%dT%H:%MZ)"
-          git branch -M generated
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push -f origin generated
