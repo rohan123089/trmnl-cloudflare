@@ -83,15 +83,19 @@ npm run dev                   # http://localhost:8787/app
 - `scripts/`: Cloudflare setup, Nook cutover, client build
 
 
-## Nook connection: the HTTP relay (recommended)
+## Nook connection: the phone relay (recommended)
 
 The Nook (Android 2.1) cannot negotiate modern HTTPS, so it can't reach `workers.dev` directly.
-`relay/server.mjs` is a tiny zero-dependency Node server: the Nook talks plain HTTP to it on your
-home Wi-Fi, and it talks HTTPS to your Worker.
+`relay/server.mjs` is a zero-dependency Node server. Old devices talk plain HTTP to it on your
+home Wi-Fi; it talks HTTPS upstream. It runs well on an Android phone via Termux.
 
-1. Copy `relay/.env.example` to `relay/.env`, paste the same `DEVICE_API_TOKEN` the Worker uses.
-2. Run `node relay/server.mjs` (Windows autostart: `relay/install-windows.ps1`; Pi/Linux: `relay/nook-relay.service`).
-3. On the Nook set `api_base_url` to `http://<relay-ip>:2300/api` and `allow_http=true`.
+1. Phone: install Termux and Termux:Boot from F-Droid, then `bash relay/termux-setup.sh`.
+2. Edit `relay/config.json` (copy of `config.example.json`): paste the Worker's `DEVICE_API_TOKEN`.
+3. Phone Settings > Apps > Termux > Battery > Unrestricted. Reserve the phone's IP in your router.
+4. Nook: `api_base_url=http://<phone-ip>:2300/api`, `allow_http=true`.
+5. Check `http://<phone-ip>:2300/` for status.
 
-The relay keeps the last picture, so the Nook still shows something if the internet drops.
-The relay machine must be on whenever you want updates.
+**Multiple devices:** add more entries to `devices` (each with its own `accessToken` the display sends,
+and its own `upstream`). **Other services:** add `routes` (`{"path":"/svc/foo","target":"https://..."}`)
+and anything on the phone's address becomes a plain-HTTP front for that HTTPS service.
+The relay keeps each device's last picture, so short outages are invisible.

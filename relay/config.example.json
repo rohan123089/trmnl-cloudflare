@@ -1,0 +1,12 @@
+{
+  "port": 2300,
+  "devices": [
+    {
+      "name": "nook",
+      "upstream": "https://trmnl-nook.rohan-kula.workers.dev",
+      "upstreamToken": "PASTE-THE-WORKER-DEVICE_API_TOKEN",
+      "accessToken": ""
+    }
+  ],
+  "routes": []
+}
