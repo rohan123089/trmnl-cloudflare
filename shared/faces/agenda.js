@@ -1,5 +1,5 @@
-import { frame, esc, svgToPng } from '../svg.js';
-import { chicagoDateLabel, chicagoYMD } from '../ics.js';
+import { frame, esc } from './frame.js';
+import { chicagoDateLabel, chicagoYMD } from '../time.js';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -99,7 +99,8 @@ function miniMonthSvg() {
   return parts.join('\n');
 }
 
-export async function renderAgenda({ events, weather }) {
+export function agendaSvg({ events = [], weather = null } = {}) {
+  events = events.map((e) => ({ ...e, start: new Date(e.start) }));
   const date = chicagoDateLabel();
   const wx = weather ? `${weather.temp}°F` : '';
   const wx2 = weather ? weather.condition : '';
@@ -188,5 +189,5 @@ export async function renderAgenda({ events, weather }) {
     `,
     {}
   );
-  return svgToPng(svg);
+  return svg;
 }

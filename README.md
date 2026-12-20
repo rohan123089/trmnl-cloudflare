@@ -1,79 +1,83 @@
-# TRMNL Nook (Cloudflare) — separate from Kula
+# Nook Boards (TRMNL on Cloudflare)
 
-Self-hosted **TRMNL BYOS** for the Nook sleep face, plus a small phone web app to manage boards, albums, and schedule.
+A free, self-hosted TRMNL server for a Nook Simple Touch, with a phone app to control it.
+No TRMNL cloud account or fee. Runs on Cloudflare's free plan, with GitHub Actions for the overnight redraws.
 
-- **Not part of Kula.** Different project, different Worker, different R2 bucket. Kula stays the PDF/vault app.
-- **Same Cloudflare account** is fine (and intended): one login, separate `trmnl-nook` Worker + `trmnl-nook` R2 bucket + its own KV.
+## What you get
 
-Overnight updates work with the laptop off: GitHub Actions renders faces hourly → R2; the Nook polls the Worker.
+- **Phone app** at `/app` (add it to your home screen). Four tabs:
+  - **Now**: live picture of what's on the Nook, "show this now" for any board, pin or unpin.
+  - **Boards**: make boards from templates (Today, Month, Countdown, Checklist, Note, Photos) with a live preview.
+  - **Plan**: weekly schedule with time blocks per day, plus saved schedules you can load in one tap ("Normal", "Exam week").
+  - **Photos**: albums for Photo boards (resized and dithered for e-ink).
+- **Settings**: how often the Nook checks in (5 min to 4 h).
 
-## URLs (after deploy)
+## How it works
 
-| What | Where |
-|------|--------|
-| Phone admin | `https://trmnl-nook.<subdomain>.workers.dev/app` |
-| Device API | `https://trmnl-nook.<subdomain>.workers.dev/api` |
+```
+phone  --Save-->  draws the board (SVG -> 16-gray PNG)  -->  Worker (R2 + KV)  <--polls--  Nook
+GitHub Actions (hourly): fetch calendar + weather, redraw time-based boards  -->  Worker
+```
 
-PIN gate on `/app` (`ADMIN_PIN` secret).
+- The **Worker** (`worker/`) serves the Nook API, the phone app, and stores config (KV) and pictures (R2).
+  It never draws anything: Cloudflare's free plan only allows ~10 ms of CPU per request.
+- The **phone** draws a board the moment you save it (`client/raster.js`).
+- **GitHub Actions** (`render/ci-render.js`) runs hourly. It stores today's calendar and weather on the Worker and
+  redraws boards whose content depends on the time (Today, Month, Countdown, Photos rotation).
+  Notes and checklists only change when you edit them, so the phone draws those.
+- `shared/` holds the board layouts, used by both the phone and the hourly job, so they look the same.
 
-## Boards (templates)
-
-- **Agenda** — today’s Google Calendar events + Chicago weather  
-- **Month** — month grid + weather  
-- **Photos** — image from an album you upload in `/app`  
-- **Text** — title + body  
-
-Schedule windows and **Show now** overrides are edited in `/app`. New templates later = add a renderer under `render/templates/` + registry entry.
-
-## One-time setup
+## Deploy
 
 ```powershell
-cd $env:USERPROFILE\Organized\Projects\trmnl-cloudflare
 npm install
-.\scripts\setup-cloudflare.ps1
+npx wrangler secret put ADMIN_PIN          # choose a PIN, 6+ characters recommended
+npx wrangler secret put DEVICE_API_TOKEN   # keep your existing value if the Nook is already set up
+npm run deploy                             # builds the phone app, then deploys the Worker
 ```
 
-Then:
+GitHub → this repo → Settings → Secrets and variables → Actions:
 
-1. Cloudflare Dashboard → **R2** → API tokens → create **Object Read & Write** for bucket `trmnl-nook`. Copy Account ID, Access Key ID, Secret.
-2. Secrets for the Worker:
-   ```powershell
-   npx wrangler secret put ADMIN_PIN
-   npx wrangler secret put DEVICE_API_TOKEN   # long random string; Nook api_token
-   ```
-3. Deploy:
-   ```powershell
-   npx wrangler deploy
-   ```
-4. This repo is **https://github.com/rohan123089/trmnl-cloudflare** (private, not Kula). Actions secrets:
-   - `ICS_URLS_JSON` — JSON array of `{ "name", "url" }` (from `trmnl-inker/calendar-config.json`; never commit)
-   - `ADMIN_PIN` — same PIN as the Worker (uploads faces via `PUT /admin/api/faces/...`)
-5. Hourly schedule: `.github/workflows/render.yml` (`cron: 5 * * * *`) + manual `gh workflow run "Render TRMNL faces"`.
+| Secret | Value |
+|---|---|
+| `ADMIN_PIN` | the same PIN as above |
+| `ICS_URLS_JSON` | `[{"name":"School","url":"<secret iCal address>"}]` (Google Calendar → Settings → Integrate calendar) |
 
-Live Worker (same Cloudflare account as Kula, **different** Worker/bucket): `https://trmnl-nook.rohan-kula.workers.dev`
+Optional variable `WORKER_URL` if your Worker address is not `https://trmnl-nook.rohan-kula.workers.dev`.
 
-### Automatic from here?
+Then open `/app`, sign in, and the first load draws every board. To redraw by hand: Actions → "Redraw Nook boards" → Run workflow.
 
-Yes for **face content**: GitHub Actions re-renders today’s Agenda every hour and uploads to R2 — laptop can be off.
+Your existing config is upgraded automatically the first time the new Worker loads it.
 
-Nook must still be pointed at Cloudflare once (`scripts/nook-cutover.ps1` over ADB, USB storage off). Until then it keeps using local Inker.
+## Point the Nook at it
 
-## Nook prefs (ADB, USB storage off)
+`scripts/nook-cutover.ps1` (ADB connected, USB storage off) writes `api_base_url`, `api_token` and `allow_http=false` into the Nook's TRMNL app.
+Screensaver must be set to TRMNL. Keep USB storage off, or the stock screensaver comes back.
 
+### If the Nook cannot connect
+
+The Nook's Android 2.1 may only speak old TLS versions that Cloudflare's `workers.dev` no longer accepts.
+Test: open the `/app` address in the Nook's browser. If the TRMNL app shows only the stock screensaver after a refresh
+and the "Nook checked in" line in the phone app never updates, the connection is the problem.
+Options: a plain-HTTP relay on your LAN (the old Inker box can do that), or a custom domain with a lower minimum TLS version.
+
+## Security notes
+
+- Sign-in is a signed 30-day cookie (the PIN is never stored in the browser). Six wrong PINs lock the address out for 15 minutes.
+- Pictures are served to the Nook through a signed link; photos and the calendar data need your sign-in.
+- `/api/setup` is switched off. Set `ALLOW_SETUP=1` only if you need to register a new device.
+
+## Local development
+
+```powershell
+copy .env.example .dev.vars   # then keep only ADMIN_PIN and DEVICE_API_TOKEN in it
+npm run dev                   # http://localhost:8787/app
 ```
-api_base_url = https://trmnl-nook.<subdomain>.workers.dev/api
-api_token    = <DEVICE_API_TOKEN>
-allow_http   = false
-```
-
-Screensaver → **TRMNL**. This does not change Kula on the Nook.
-
-## Local Inker
-
-`Projects/trmnl-inker` remains an optional LAN designer. After cutover it is **not** required for overnight refreshes.
 
 ## Layout
 
-- `worker/` — BYOS API + `/app` admin UI  
-- `render/` — Node face renderers (Actions / `npm run render`)  
-- `shared/` — config + template registry  
+- `worker/`: Nook API, phone app host, admin API
+- `client/`: the phone app (bundled into `dist/` by `npm run build`)
+- `shared/`: config model, schedule logic, board layouts, PNG encoder
+- `render/`: hourly redraw job (calendar, weather, photos)
+- `scripts/`: Cloudflare setup, Nook cutover, client build

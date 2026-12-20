@@ -19,5 +19,5 @@ FRIENDLY_ID = "NOOK1"
 
 [[rules]]
 type = "Text"
-globs = ["**/*.html", "**/app.client.js"]
+globs = ["**/app.html", "**/app.client.js"]
 fallthrough = true

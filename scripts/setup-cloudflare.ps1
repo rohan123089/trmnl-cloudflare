@@ -1,4 +1,4 @@
-﻿# One-time Cloudflare setup: KV, R2, update wrangler.toml, print next steps.
+# One-time Cloudflare setup: KV, R2, update wrangler.toml, print next steps.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
@@ -26,13 +26,11 @@ npx wrangler r2 bucket create trmnl-nook 2>&1 | Write-Host
 Write-Host @'
 
 Next:
-1. Cloudflare Dashboard → R2 → Manage R2 API Tokens → Create API token (Object Read & Write on trmnl-nook)
-2. Note Account ID (Dashboard right sidebar)
-3. npx wrangler secret put ADMIN_PIN
-4. npx wrangler secret put DEVICE_API_TOKEN   # long random string
-5. npx wrangler deploy
-6. Put the same Account ID + R2 keys + ICS_URLS_JSON into GitHub Actions secrets on this repo
-7. npm run render   (or Actions workflow_dispatch)
-8. Point Nook api_base_url to https://trmnl-nook.<you>.workers.dev/api
+1. npx wrangler secret put ADMIN_PIN          # a PIN you choose (6+ characters recommended)
+2. npx wrangler secret put DEVICE_API_TOKEN   # long random string, also used by the Nook
+3. npm run deploy
+4. GitHub repo -> Settings -> Secrets: ADMIN_PIN (same PIN) and ICS_URLS_JSON (calendar links)
+5. Open https://trmnl-nook.<you>.workers.dev/app on your phone and add it to your home screen
+6. Point the Nook at https://trmnl-nook.<you>.workers.dev/api (scripts/nook-cutover.ps1)
 
 '@

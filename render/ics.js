@@ -126,30 +126,3 @@ export async function fetchTodayEvents(icsUrls, { maxEvents = 12 } = {}) {
     timeLabel: e.allDay ? 'All day' : toChicagoParts(e.start),
   }));
 }
-
-export function chicagoDateLabel(now = new Date()) {
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Chicago',
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  }).format(now);
-}
-
-export function chicagoYMD(now = new Date()) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'America/Chicago',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    })
-      .formatToParts(now)
-      .map((p) => [p.type, p.value])
-  );
-  return {
-    y: Number(parts.year),
-    mo: Number(parts.month),
-    d: Number(parts.day),
-  };
-}

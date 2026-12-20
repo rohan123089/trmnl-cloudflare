@@ -1,5 +1,5 @@
-import { frame, esc, svgToPng, W, H } from '../svg.js';
-import { chicagoYMD } from '../ics.js';
+import { frame, esc, W } from './frame.js';
+import { chicagoYMD } from '../time.js';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -7,7 +7,7 @@ const MONTHS = [
 ];
 const DOW = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
-export async function renderMonth({ weather }) {
+export function monthSvg({ weather = null } = {}) {
   const { y, mo, d } = chicagoYMD();
   const first = new Date(y, mo - 1, 1);
   const startDow = first.getDay();
@@ -58,5 +58,5 @@ export async function renderMonth({ weather }) {
     `,
     {}
   );
-  return svgToPng(svg);
+  return svg;
 }

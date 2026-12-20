@@ -1,4 +1,4 @@
-﻿# Point the Nook TRMNL client at Cloudflare (USB storage must be OFF; ADB authorized).
+# Point the Nook TRMNL client at Cloudflare (USB storage must be OFF; ADB authorized).
 $ErrorActionPreference = 'Stop'
 $Adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
 if (-not (Test-Path $Adb)) { throw "adb not found at $Adb" }
@@ -29,4 +29,5 @@ EOF'"
 Write-Host 'Current prefs grep:'
 & $Adb shell "su -c `"grep -E 'api_base_url|allow_http|api_token' $Prefs`""
 Write-Host 'Open TRMNL once on the Nook to force a refresh.'
-Write-Host "Admin app: https://trmnl-nook.rohan-kula.workers.dev/app  (PIN 1111)"
+Write-Host 'Phone app: https://trmnl-nook.rohan-kula.workers.dev/app'
+Write-Host 'If the Nook never shows a picture, it may not support this HTTPS connection (old TLS). See README > If the Nook cannot connect.'

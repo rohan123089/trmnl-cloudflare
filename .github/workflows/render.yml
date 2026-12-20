@@ -1,9 +1,13 @@
-name: Render TRMNL faces
+name: Redraw Nook boards
 
 on:
   schedule:
     - cron: '5 * * * *'
   workflow_dispatch:
+    inputs:
+      force_all:
+        description: 'Redraw every board (1) or only time-based ones (0)'
+        default: '0'
 
 jobs:
   render:
@@ -15,24 +19,10 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: Render faces
+      - name: Fetch calendar + weather, redraw boards, upload to the Worker
         env:
           ICS_URLS_JSON: ${{ secrets.ICS_URLS_JSON }}
-          PUBLIC_CONFIG_URL: https://trmnl-nook.rohan-kula.workers.dev/public/config.json
-        run: node render/ci-render.js
-      - name: Upload faces to Worker R2
-        env:
           ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
-          WORKER_URL: https://trmnl-nook.rohan-kula.workers.dev
-        run: |
-          set -euo pipefail
-          for f in out/faces/*.png; do
-            id=$(basename "$f" .png)
-            echo "Uploading $id"
-            curl -sS -f -X PUT \
-              -H "X-Admin-Pin: ${ADMIN_PIN}" \
-              -H "Content-Type: image/png" \
-              --data-binary @"$f" \
-              "${WORKER_URL}/admin/api/faces/${id}"
-            echo
-          done
+          WORKER_URL: ${{ vars.WORKER_URL || 'https://trmnl-nook.rohan-kula.workers.dev' }}
+          FORCE_ALL: ${{ inputs.force_all || '0' }}
+        run: node render/ci-render.js
