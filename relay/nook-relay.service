@@ -1,0 +1,16 @@
+# Raspberry Pi / Linux: copy to /etc/systemd/system/, edit the paths, then
+#   sudo systemctl enable --now nook-relay
+[Unit]
+Description=Nook relay (HTTP for the Nook, HTTPS to Cloudflare)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/home/pi/trmnl-cloudflare
+ExecStart=/usr/bin/node relay/server.mjs
+Restart=always
+RestartSec=5
+User=pi
+
+[Install]
+WantedBy=multi-user.target

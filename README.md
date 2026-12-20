@@ -81,3 +81,17 @@ npm run dev                   # http://localhost:8787/app
 - `shared/`: config model, schedule logic, board layouts, PNG encoder
 - `render/`: hourly redraw job (calendar, weather, photos)
 - `scripts/`: Cloudflare setup, Nook cutover, client build
+
+
+## Nook connection: the HTTP relay (recommended)
+
+The Nook (Android 2.1) cannot negotiate modern HTTPS, so it can't reach `workers.dev` directly.
+`relay/server.mjs` is a tiny zero-dependency Node server: the Nook talks plain HTTP to it on your
+home Wi-Fi, and it talks HTTPS to your Worker.
+
+1. Copy `relay/.env.example` to `relay/.env`, paste the same `DEVICE_API_TOKEN` the Worker uses.
+2. Run `node relay/server.mjs` (Windows autostart: `relay/install-windows.ps1`; Pi/Linux: `relay/nook-relay.service`).
+3. On the Nook set `api_base_url` to `http://<relay-ip>:2300/api` and `allow_http=true`.
+
+The relay keeps the last picture, so the Nook still shows something if the internet drops.
+The relay machine must be on whenever you want updates.
