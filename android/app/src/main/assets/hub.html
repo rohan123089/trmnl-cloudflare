@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nook Hub</title>
+<style>
+:root{--paper:#f3efe6;--ink:#1b1a17;--mute:#7a756a;--line:#d9d2c2;--ok:#2f6b3c;--bad:#a2321f;--card:#fbf8f1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.4 Georgia,"Times New Roman",serif;padding:20px 18px 40px}
+h1{font-size:30px;margin:6px 0 2px;letter-spacing:-.5px}
+.sub{color:var(--mute);font:13px ui-monospace,Menlo,monospace;margin-bottom:18px}
+.card{background:var(--card);border:1.5px solid var(--ink);border-radius:4px;padding:14px;margin:0 0 14px;box-shadow:3px 3px 0 var(--ink)}
+.card h2{font:600 12px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;margin:0 0 10px;color:var(--mute)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--bad);display:inline-block;margin-right:6px}
+.dot.on{background:var(--ok)}
+code,.mono{font:13px ui-monospace,Menlo,monospace;word-break:break-all}
+button{font:600 14px ui-monospace,monospace;background:var(--ink);color:var(--paper);border:0;border-radius:3px;padding:10px 14px}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+button.sm{padding:6px 10px;font-size:12px}
+input{width:100%;font:15px ui-monospace,monospace;background:#fff;border:1.5px solid var(--ink);border-radius:3px;padding:10px;margin:4px 0 10px}
+label{font:12px ui-monospace,monospace;color:var(--mute)}
+.dev{border-top:1px dashed var(--line);padding:10px 0}.dev:first-of-type{border-top:0}
+.err{color:var(--bad);font-size:13px}.mute{color:var(--mute);font-size:13px}
+ol{padding-left:20px;margin:6px 0}pre{background:#fff;border:1px dashed var(--ink);padding:10px;overflow:auto;font:12px ui-monospace,monospace;margin:8px 0}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:3px;font:13px ui-monospace,monospace;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.on{opacity:1}
+</style></head><body>
+<h1>Nook Hub</h1>
+<div class="sub">one place for your e-ink displays</div>
+<div id="needworker" class="card" style="display:none"><h2>First</h2>Set your Worker address below, then open Boards.</div>
+
+<div class="card"><h2>Relay</h2>
+  <div class="row"><div><span id="dot" class="dot"></span><b id="state">…</b></div>
+  <button id="toggle">…</button></div>
+  <div class="mono" id="addrs" style="margin-top:10px"></div>
+  <div id="relayerr" class="err"></div>
+  <div id="batt" class="mute" style="margin-top:8px"></div>
+</div>
+
+<div class="card"><h2>Devices</h2><div id="devs" class="mute">No devices yet.</div></div>
+
+<div class="card"><h2>Add a device</h2>
+  <label>Name</label><input id="n" placeholder="nook" autocapitalize="none">
+  <label>Worker address (https://…workers.dev)</label><input id="u" autocapitalize="none" inputmode="url">
+  <label>Worker DEVICE_API_TOKEN</label><input id="t" autocapitalize="none" autocomplete="off">
+  <button id="add">Add device</button>
+  <div class="mute" style="margin-top:8px">Each device gets its own access token, shown after you add it.</div>
+</div>
+
+<div id="howto" class="card" style="display:none"><h2>Set up the Nook</h2>
+  <ol><li>Connect the Nook to your computer by USB (storage mode off). Run <code>scripts/nook-cutover.ps1</code> and use these values:</li></ol>
+  <pre id="cmds"></pre>
+  <button class="ghost sm" id="copycmds">Copy commands</button>
+</div>
+
+<div id="toast"></div>
+<script>
+const H = window.Hub;
+const $ = (id) => document.getElementById(id);
+const toast = (m) => { const t = $('toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1800); };
+const cfg = () => { try { return JSON.parse(H.getConfig()); } catch { return { port: 2300, devices: [] }; } };
+const rand = () => Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b => b.toString(16).padStart(2, '0')).join('');
+let lastNew = null;
+
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function ago(s){ if (s < 0) return 'never'; if (s < 90) return s + 's ago'; if (s < 5400) return Math.round(s/60) + 'm ago'; return Math.round(s/3600) + 'h ago'; }
+
+function render() {
+  let st = {}; try { st = JSON.parse(H.status()); } catch {}
+  $('dot').className = 'dot' + (st.running ? ' on' : '');
+  $('state').textContent = st.running ? 'Serving' : 'Stopped';
+  $('toggle').textContent = st.running ? 'Stop' : 'Start';
+  $('addrs').innerHTML = (st.addresses || []).map(a => esc(a)).join('<br>') || '<span class="mute">No Wi-Fi address found</span>';
+  $('relayerr').textContent = st.error || '';
+  $('batt').innerHTML = H.batteryOk() ? '' : 'Battery optimization is on — Android may stop the relay. <button class="ghost sm" id="fixb">Fix</button>';
+  const fb = $('fixb'); if (fb) fb.onclick = () => H.fixBattery();
+  const c = cfg();
+  const byName = Object.fromEntries((st.devices || []).map(d => [d.name, d]));
+  $('devs').innerHTML = c.devices.length ? c.devices.map(d => {
+    const s = byName[d.name] || {};
+    const addr = ((st.addresses || [])[0] || 'http://PHONE-IP:' + (c.port || 2300)) + '/api';
+    return `<div class="dev"><div class="row"><b>${esc(d.name)}</b><button class="ghost sm" data-del="${esc(d.name)}">Remove</button></div>
+      <div class="mute">synced ${ago(s.syncedAgoSec ?? -1)} · display last asked ${ago(s.deviceSeenAgoSec ?? -1)}</div>
+      ${s.error ? `<div class="err">${esc(s.error)}</div>` : ''}
+      <div class="mono">${esc(addr)}</div>
+      <button class="ghost sm" data-setup="${esc(d.name)}">Setup commands</button></div>`;
+  }).join('') : 'No devices yet.';
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    const c2 = cfg(); c2.devices = c2.devices.filter(d => d.name !== b.dataset.del); H.saveConfig(JSON.stringify(c2)); render();
+  });
+  document.querySelectorAll('[data-setup]').forEach(b => b.onclick = () => showSetup(b.dataset.setup));
+  if (!$('u').value) $('u').value = H.workerUrl();
+  if (location.hash === '#needworker' && !H.workerUrl()) $('needworker').style.display = '';
+}
+
+function showSetup(name) {
+  const c = cfg(); const d = c.devices.find(x => x.name === name); if (!d) return;
+  let st = {}; try { st = JSON.parse(H.status()); } catch {}
+  const base = ((st.addresses || [])[0] || 'http://PHONE-IP:' + (c.port || 2300)) + '/api';
+  const tok = d.accessToken || '';
+  const cmds = [
+    '# Nook client preferences (set over ADB, same as scripts/nook-cutover.ps1):',
+    'api_base_url = ' + base,
+    'api_token    = ' + (tok || '(anything)'),
+    'allow_http   = true',
+  ].join('\n');
+  $('cmds').textContent = cmds; $('howto').style.display = '';
+  $('copycmds').onclick = () => { H.copy(cmds); toast('Copied'); };
+  $('howto').scrollIntoView({ behavior: 'smooth' });
+}
+
+$('toggle').onclick = () => { let st = {}; try { st = JSON.parse(H.status()); } catch {} st.running ? H.stopRelay() : H.startRelay(); setTimeout(render, 600); };
+$('add').onclick = () => {
+  const name = $('n').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'nook';
+  const up = $('u').value.trim().replace(/\/$/, ''), tk = $('t').value.trim();
+  if (!/^https?:\/\//.test(up) || !tk) return toast('Worker address and token needed');
+  const c = cfg(); if (c.devices.some(d => d.name === name)) return toast('Name already used');
+  const dev = { name, upstream: up, upstreamToken: tk, accessToken: rand() };
+  c.devices.push(dev); H.saveConfig(JSON.stringify(c)); H.setWorkerUrl(up);
+  $('n').value = ''; $('t').value = ''; toast('Added'); render(); showSetup(name);
+};
+render(); setInterval(render, 5000);
+</script></body></html>

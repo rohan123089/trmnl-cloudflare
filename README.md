@@ -99,3 +99,9 @@ home Wi-Fi; it talks HTTPS upstream. It runs well on an Android phone via Termux
 and its own `upstream`). **Other services:** add `routes` (`{"path":"/svc/foo","target":"https://..."}`)
 and anything on the phone's address becomes a plain-HTTP front for that HTTPS service.
 The relay keeps each device's last picture, so short outages are invisible.
+
+## Nook Hub Android app (one install for relay + devices + boards)
+
+`android/` is a native app: a built-in relay service (replaces Termux), a Devices tab to add displays,
+and a Boards tab that opens your Worker's phone UI. GitHub Actions builds the APK
+(`.github/workflows/android.yml`, artifact `NookHub-debug-apk`). Untested on a phone until you install it.
